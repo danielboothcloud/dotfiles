@@ -50,14 +50,16 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 # ── System packages (Fedora repos) ────────────────────────────────────────────
 # gcc/make/tree-sitter-cli build nvim-treesitter parsers; unzip/tar/xz unpack Mason and mise downloads.
 # NOTE: Fedora 45 ships only libssl.so.4; hypa (.NET AOT) needs libssl.so.3 from openssl3-libs.
+# openssl: the CLI (e.g. `openssl rand -hex 12` for secrets and tokens).
 RUN dnf -y install --setopt=install_weak_deps=False \
       ripgrep fd-find chezmoi git \
       gcc make tree-sitter-cli unzip tar gzip xz curl ca-certificates \
-      glibc-langpack-en libatomic ncurses-term sudo procps-ng openssl3-libs \
+      glibc-langpack-en libatomic ncurses-term sudo procps-ng openssl openssl3-libs \
       openssh-server \
       podman crun fuse-overlayfs \
       --exclude container-selinux \
  && dnf clean all \
+ && openssl rand -hex 12 >/dev/null \
  && curl -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
 
 # Upstream kubectl: Fedora's package name is versioned (kubernetes1.xx-client).
