@@ -49,10 +49,11 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 
 # ── System packages (Fedora repos) ────────────────────────────────────────────
 # gcc/make/tree-sitter-cli build nvim-treesitter parsers; unzip/tar/xz unpack Mason and mise downloads.
+# NOTE: Fedora 45 ships only libssl.so.4; hypa (.NET AOT) needs libssl.so.3 from openssl3-libs.
 RUN dnf -y install --setopt=install_weak_deps=False \
       ripgrep fd-find chezmoi git \
       gcc make tree-sitter-cli unzip tar gzip xz curl ca-certificates \
-      glibc-langpack-en libatomic ncurses-term sudo \
+      glibc-langpack-en libatomic ncurses-term sudo procps-ng openssl3-libs \
       openssh-server \
       podman crun fuse-overlayfs \
       --exclude container-selinux \
@@ -140,6 +141,8 @@ ENV _CONTAINERS_USERNS_CONFIGURED="" \
 
 # Static (non-secret) env normally set by conf.d/env.fish, which is skipped.
 # GIT_TERMINAL_PROMPT=0: no agent can answer a git credential prompt; fail at once, not hang.
+# GIT_OPTIONAL_LOCKS=0: background `git status` (pi frame, hypa) must not take .git/index.lock;
+# a killed one leaves a stale lock that breaks jj in colocated repos.
 ENV LANG=en_US.UTF-8 \
     DOTFILES_CONTAINER=1 \
     EDITOR=nvim \
@@ -149,7 +152,8 @@ ENV LANG=en_US.UTF-8 \
     ESSENTIAL_TRAFFIC_ONLY=1 \
     PI_CACHE_RETENTION=long \
     MISE_YES=1 \
-    GIT_TERMINAL_PROMPT=0
+    GIT_TERMINAL_PROMPT=0 \
+    GIT_OPTIONAL_LOCKS=0
 
 # Numeric: group 10001 is named `sandbox`, and there is no `danielbooth` group.
 USER ${UID}:${UID}
@@ -193,8 +197,10 @@ RUN nvim --headless '+Lazy! sync' +qa \
 RUN pi update --extensions || echo "warning: pi package install failed; pi will retry on start"
 # `hypa` on PATH for shells and older pi-aio builds (before 8d532ff only the first `hypa` of a
 # rewritten command got the full path). Its .so files resolve via the real path.
+# `hypa read` (not --version) loads libssl, so a missing libssl.so.3 fails the build here.
 RUN h="$(ls "${PI_CODING_AGENT_DIR}"/git/github.com/danielboothcloud/pi-aio/node_modules/@hypabolic/hypa-linux-*/bin/hypa 2>/dev/null | head -1)" \
- && if [ -n "${h}" ]; then ln -sf "${h}" "${HOME}/.local/bin/hypa" && hypa --version; \
+ && if [ -n "${h}" ]; then ln -sf "${h}" "${HOME}/.local/bin/hypa" && hypa --version \
+      && (cd "${HOME}" && hypa read .bashrc >/dev/null) && rm -rf "${HOME}/.hypa"; \
     else echo "warning: pi-aio's hypa binary not found; hypa is not on PATH"; fi
 
 # Global mise config last, so the build never resolves its (uninstalled) tools.
