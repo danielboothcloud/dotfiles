@@ -51,10 +51,11 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 # gcc/make/tree-sitter-cli build nvim-treesitter parsers; unzip/tar/xz unpack Mason and mise downloads.
 # NOTE: Fedora 45 ships only libssl.so.4; hypa (.NET AOT) needs libssl.so.3 from openssl3-libs.
 # openssl: the CLI (e.g. `openssl rand -hex 12` for secrets and tokens).
+# libicu: .NET programs such as marksman (pi-lens's Markdown server) stop at once without ICU.
 RUN dnf -y install --setopt=install_weak_deps=False \
       ripgrep fd-find chezmoi git \
       gcc make tree-sitter-cli unzip tar gzip xz curl ca-certificates \
-      glibc-langpack-en libatomic ncurses-term sudo procps-ng openssl openssl3-libs \
+      glibc-langpack-en libatomic ncurses-term sudo procps-ng openssl openssl3-libs libicu \
       openssh-server \
       podman crun fuse-overlayfs \
       --exclude container-selinux \
@@ -112,6 +113,8 @@ RUN printf '%s\n' \
       ": \"\${XDG_CONFIG_HOME:=/home/${USERNAME}/.config}\"; export XDG_CONFIG_HOME" \
       ": \"\${XDG_DATA_HOME:=/home/${USERNAME}/.local/share}\"; export XDG_DATA_HOME" \
       ": \"\${GIT_TERMINAL_PROMPT:=0}\"; export GIT_TERMINAL_PROMPT" \
+      "# pi-lens reads ~/.pi-lens (the session volume) by default; use the image's config." \
+      ": \"\${PI_LENS_CONFIG_PATH:=/home/${USERNAME}/.config/pi-lens/config.json}\"; export PI_LENS_CONFIG_PATH" \
       "# osewa sessions start without the image PATH; tuicr, nvim and node are linked here." \
       "case \":\${PATH}:\" in *\":/home/${USERNAME}/.local/bin:\"*) ;; *) PATH=\"/home/${USERNAME}/.local/bin:\${PATH}\"; export PATH ;; esac" \
       > /etc/profile.d/dotfiles.sh
@@ -165,6 +168,8 @@ ENV PI_CODING_AGENT_DIR=${HOME}/.config/pi \
 WORKDIR ${HOME}
 
 # ── pi + neovim runtime (node, pi, neovim, tuicr via mise) ────────────────────
+# typos and marksman: pi-lens's spellcheck runner and Markdown server. pi-lens downloads
+# marksman into each new session, but not the typos CLI; from the image both work at once.
 # NOTE: exposed via ~/.local/bin links, not shims: shims fail until the global mise
 # config's tools are installed. `mise install` later recreates shims, which take precedence.
 # Up to 3 attempts: GitHub release fetches sometimes fail with HTTP 403 in CI (rate limit).
@@ -172,19 +177,25 @@ WORKDIR ${HOME}
 RUN --mount=type=secret,id=github_token,required=false \
     export GITHUB_TOKEN="$(cat /run/secrets/github_token 2>/dev/null || true)" MISE_HTTP_RETRIES=5; \
     for i in 1 2 3; do \
-      mise install node@latest pi@latest aqua:neovim/neovim@latest github:agavra/tuicr@latest && break; \
+      mise install node@latest pi@latest aqua:neovim/neovim@latest github:agavra/tuicr@latest \
+        aqua:crate-ci/typos@latest aqua:artempyanykh/marksman@latest && break; \
       [ "$i" = 3 ] && exit 1; echo "mise install failed (attempt $i); retrying in 30s"; sleep 30; \
     done \
  && ln -sf "$(mise where node@latest)"/bin/* "${HOME}/.local/bin/" \
  && ln -sf "$(find "$(mise where pi@latest)" -maxdepth 2 -type f -name pi -perm -u+x | head -1)" "${HOME}/.local/bin/pi" \
  && ln -sf "$(find "$(mise where aqua:neovim/neovim@latest)" -maxdepth 3 -type f -path '*/bin/nvim' | head -1)" "${HOME}/.local/bin/nvim" \
  && ln -sf "$(find "$(mise where github:agavra/tuicr@latest)" -maxdepth 3 -type f -name tuicr -perm -u+x | head -1)" "${HOME}/.local/bin/tuicr" \
+ && ln -sf "$(find "$(mise where aqua:crate-ci/typos@latest)" -maxdepth 3 -type f -name typos -perm -u+x | head -1)" "${HOME}/.local/bin/typos" \
+ && ln -sf "$(find "$(mise where aqua:artempyanykh/marksman@latest)" -maxdepth 3 -type f -name 'marksman*' -perm -u+x | head -1)" "${HOME}/.local/bin/marksman" \
  && rm -rf "${HOME}/.local/share/mise/shims" \
- && nvim --version >/dev/null && tuicr --version && command -v node npm pi
+ && nvim --version >/dev/null && tuicr --version && typos --version && marksman --version \
+ && command -v node npm pi
 
 # ── pi + neovim configs ───────────────────────────────────────────────────────
 COPY --chown=${UID}:${UID} . ${HOME}/.local/share/chezmoi
 RUN chezmoi apply --no-tty --force --exclude=scripts "${HOME}/.config/pi" "${HOME}/.config/nvim"
+# pi-lens global config (PI_LENS_CONFIG_PATH in /etc/profile.d/dotfiles.sh); pi-lens never writes it.
+COPY --chown=${UID}:${UID} packages/container/pi-lens.json ${HOME}/.config/pi-lens/config.json
 # Default jj identity in sessions; Sundae's per-repo config (e.g. a GitLab email) still wins.
 RUN install -d -m 700 "${HOME}/.config/jj" \
  && printf '%s\n' '[user]' 'name = "Daniel Booth"' 'email = "user@danielbooth.cloud"' \

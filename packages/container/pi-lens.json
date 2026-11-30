@@ -1,0 +1,6 @@
+{
+  "ignore": [
+    "**/_bmad/**",
+    "**/_bmad-output/**"
+  ]
+}
