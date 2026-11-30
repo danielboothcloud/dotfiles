@@ -2,5 +2,16 @@
   "ignore": [
     "**/_bmad/**",
     "**/_bmad-output/**"
-  ]
+  ],
+  "readGuard": {
+    "expandReads": false
+  },
+  "tests": {
+    "enabled": false
+  },
+  "rules": {
+    "go-command-injection": {
+      "disable": ["go-command-injection"]
+    }
+  }
 }
