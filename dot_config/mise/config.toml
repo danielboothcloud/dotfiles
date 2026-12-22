@@ -16,6 +16,7 @@ helm = "latest"
 jj = "latest"
 minikube = "latest"
 node = "latest"
+"npm:pi-bolt" = { version = "latest", allow_builds = ["pi-bolt"], allow_low_downloads = true }
 pipx = "latest"
 "pipx:podman-compose" = "1.6.0"
 pnpm = "latest"
