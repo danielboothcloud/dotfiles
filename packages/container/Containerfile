@@ -195,7 +195,7 @@ RUN --mount=type=secret,id=github_token,required=false \
 COPY --chown=${UID}:${UID} . ${HOME}/.local/share/chezmoi
 RUN chezmoi apply --no-tty --force --exclude=scripts "${HOME}/.config/pi" "${HOME}/.config/nvim"
 # pi-lens global config (PI_LENS_CONFIG_PATH in /etc/profile.d/dotfiles.sh); pi-lens never writes it.
-COPY --chown=${UID}:${UID} packages/container/pi-lens.json ${HOME}/.config/pi-lens/config.json
+COPY --chown=${UID}:${UID} packages/container/pi-lens-global-config.json ${HOME}/.config/pi-lens/config.json
 # Default jj identity in sessions; Sundae's per-repo config (e.g. a GitLab email) still wins.
 RUN install -d -m 700 "${HOME}/.config/jj" \
  && printf '%s\n' '[user]' 'name = "Daniel Booth"' 'email = "user@danielbooth.cloud"' \
