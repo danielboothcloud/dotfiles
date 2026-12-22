@@ -1,6 +1,6 @@
 [settings]
 minimum_release_age = "0"
-lockfile = true
+lockfile = false
 # idiomatic_version_file_enable_tools = ["terraform", "opentofu", "node", "go", "python"]
 go_set_gobin = false
 
@@ -16,7 +16,6 @@ helm = "latest"
 jj = "latest"
 minikube = "latest"
 node = "latest"
-pi = "latest"
 pipx = "latest"
 "pipx:podman-compose" = "1.6.0"
 pnpm = "latest"

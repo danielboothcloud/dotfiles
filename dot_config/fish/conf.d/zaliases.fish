@@ -8,6 +8,7 @@ alias cat="bat --paging never --style=changes --theme base16"
 alias less="bat --paging always --style=changes --theme base16"
 alias top="btop"
 alias todo="tuxedo"
+alias pi="pi-bolt"
 
 alias assume="source (brew --prefix)/bin/assume.fish"
 
